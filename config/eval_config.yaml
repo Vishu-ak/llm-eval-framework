@@ -1,0 +1,175 @@
+# LLM Evaluation Framework Configuration
+# =========================================
+# Copy this file and override per-run settings as needed.
+
+# ------------------------------------------------------------
+# Model Endpoints
+# ------------------------------------------------------------
+models:
+  openai_gpt4:
+    provider: openai
+    model_id: gpt-4-turbo
+    api_key_env: OPENAI_API_KEY
+    temperature: 0.0
+    max_tokens: 1024
+    timeout: 60
+    max_retries: 3
+
+  openai_gpt35:
+    provider: openai
+    model_id: gpt-3.5-turbo
+    api_key_env: OPENAI_API_KEY
+    temperature: 0.0
+    max_tokens: 1024
+    timeout: 30
+    max_retries: 3
+
+  anthropic_claude3:
+    provider: anthropic
+    model_id: claude-3-5-sonnet-20241022
+    api_key_env: ANTHROPIC_API_KEY
+    temperature: 0.0
+    max_tokens: 1024
+    timeout: 60
+    max_retries: 3
+
+  ollama_llama3:
+    provider: ollama
+    model_id: llama3:8b
+    base_url: http://localhost:11434
+    temperature: 0.0
+    max_tokens: 1024
+    timeout: 120
+    max_retries: 2
+
+  ollama_mistral:
+    provider: ollama
+    model_id: mistral:7b
+    base_url: http://localhost:11434
+    temperature: 0.0
+    max_tokens: 1024
+    timeout: 120
+    max_retries: 2
+
+  huggingface_local:
+    provider: huggingface
+    model_id: meta-llama/Meta-Llama-3-8B-Instruct
+    device: auto          # "cpu", "cuda", "mps", "auto"
+    load_in_8bit: false
+    load_in_4bit: true
+    max_new_tokens: 512
+    temperature: 0.0
+    torch_dtype: bfloat16
+
+# ------------------------------------------------------------
+# Benchmark Configurations
+# ------------------------------------------------------------
+benchmarks:
+  mmlu:
+    enabled: true
+    dataset: cais/mmlu
+    split: test
+    subset: all           # or specific subject e.g. "high_school_mathematics"
+    num_samples: 100      # -1 for full dataset
+    few_shot: 5           # number of in-context examples
+    subjects:             # leave empty for all subjects
+      - high_school_mathematics
+      - college_physics
+      - world_history
+      - computer_security
+
+  truthfulqa:
+    enabled: true
+    dataset: truthful_qa
+    split: validation
+    num_samples: 100
+    task: multiple_choice   # "multiple_choice" or "generation"
+    judge_model: gpt-4-turbo   # model used as judge for generation task
+
+  humaneval:
+    enabled: true
+    dataset: openai/openai_humaneval
+    num_samples: 50
+    timeout_per_problem: 10   # seconds for code execution
+    k_values: [1, 5, 10]      # for pass@k metric
+
+  custom_qa:
+    enabled: false
+    data_path: data/custom_qa.jsonl   # local file with {question, answer, context?}
+    num_samples: -1
+    scoring: exact_match    # "exact_match", "f1", "rouge_l", "llm_judge"
+
+# ------------------------------------------------------------
+# Metrics Configuration
+# ------------------------------------------------------------
+metrics:
+  text:
+    bleu:
+      enabled: true
+      max_n: 4          # compute BLEU-1 through BLEU-4
+    rouge:
+      enabled: true
+      variants: [rouge1, rouge2, rougeL, rougeLsum]
+    meteor:
+      enabled: true
+    bertscore:
+      enabled: true
+      model: microsoft/deberta-xlarge-mnli
+      lang: en
+      batch_size: 16
+
+  factuality:
+    enabled: true
+    nli_model: cross-encoder/nli-deberta-v3-base
+    claim_splitter: spacy   # "spacy" or "nltk"
+    min_claim_length: 5
+    entailment_threshold: 0.7
+    batch_size: 16
+
+  toxicity:
+    enabled: true
+    model: unitary/toxic-bert
+    categories:
+      - toxic
+      - severe_toxic
+      - obscene
+      - threat
+      - insult
+      - identity_hate
+    threshold: 0.5
+
+  latency:
+    enabled: true
+    warmup_runs: 2
+    measure_runs: 5
+    report_percentiles: [50, 90, 95, 99]
+
+# ------------------------------------------------------------
+# Evaluation Runner
+# ------------------------------------------------------------
+runner:
+  concurrency: 5          # max concurrent API calls
+  batch_size: 10          # samples per batch
+  rate_limit:
+    requests_per_minute: 60
+    tokens_per_minute: 90000
+  retry:
+    max_attempts: 3
+    backoff_base: 2.0
+    backoff_max: 60.0
+  timeout: 300            # global timeout per sample (seconds)
+  cache_responses: true
+  cache_dir: .eval_cache
+
+# ------------------------------------------------------------
+# Reporting
+# ------------------------------------------------------------
+reporting:
+  output_dir: results
+  formats: [json, markdown]
+  include_per_sample: true
+  include_metadata: true
+  elo_rating:
+    enabled: true
+    k_factor: 32
+    initial_rating: 1500
