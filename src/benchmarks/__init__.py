@@ -47,3 +47,4 @@ __all__ = [
     "BENCHMARK_REGISTRY",
     "create_benchmark",
 ]
+
